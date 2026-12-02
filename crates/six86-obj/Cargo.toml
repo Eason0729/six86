@@ -1,0 +1,10 @@
+[package]
+name = "six86-obj"
+description = "In-memory object module IR and codecs for Beck H/T/M/D/R/E and Intel OMF-86 formats."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
