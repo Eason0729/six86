@@ -66,7 +66,7 @@ jobs:
               if (row.verdict !== 'PASS') {
                 errors.push(`${name} audit verdict must be PASS before undrafting (found \`${row.verdict}\`).`);
               }
-              if (!/^[0-9a-f]{7,40}$/.test(row.sha) || !pr.head.sha.toLowerCase().startsWith(row.sha)) {
+              if (!/^[0-9a-f]{7,64}$/.test(row.sha) || !pr.head.sha.toLowerCase().startsWith(row.sha)) {
                 errors.push(`${name} audited HEAD \`${row.sha}\` does not match current PR HEAD \`${headSha7}\`.`);
               }
             }
