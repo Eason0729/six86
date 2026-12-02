@@ -1,0 +1,106 @@
+name: PR Hygiene
+
+on:
+  pull_request:
+    types: [opened, ready_for_review, edited, synchronize, labeled, unlabeled]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  audit-gate:
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify audit receipts and review tier
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const pr = context.payload.pull_request;
+            const body = (pr.body || '').replace(/\r\n/g, '\n');
+            const headSha7 = pr.head.sha.slice(0, 7).toLowerCase();
+            const labels = new Set((pr.labels || []).map((l) => l.name));
+
+            const files = await github.paginate(github.rest.pulls.listFiles, {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: pr.number,
+              per_page: 100,
+            });
+
+            const changedLines = files.reduce((sum, f) => sum + f.additions + f.deletions, 0);
+            const touchesCode = files.some((f) => f.filename.endsWith('.rs') || f.filename.endsWith('Cargo.toml'));
+            const touchesDeps = files.some((f) => f.filename.endsWith('Cargo.toml') || f.filename === 'Cargo.lock');
+            const isTrivialNonCode = !touchesCode && changedLines < 30;
+
+            const errors = [];
+            if (/<agent>|<github-username>/i.test(body)) {
+              errors.push('Replace the `<agent>` and `<github-username>` placeholders in the attribution callout.');
+            }
+            const rowRegex = /^\|\s*(Correctness|Pattern|Doc)\s*\|\s*`?([^|`]+?)`?\s*\|\s*`?([^|`]+?)`?\s*\|\s*(.*?)\s*\|$/gim;
+            const rows = new Map();
+            let match;
+            while ((match = rowRegex.exec(body)) !== null) {
+              rows.set(match[1].toLowerCase(), {
+                sha: match[2].trim().toLowerCase(),
+                verdict: match[3].trim().toUpperCase(),
+                notes: match[4].trim(),
+              });
+            }
+
+            for (const name of ['correctness', 'pattern', 'doc']) {
+              const row = rows.get(name);
+              if (!row) {
+                errors.push(`Missing \`${name}\` row in the Audit Summary table.`);
+                continue;
+              }
+              if (row.verdict === 'SKIPPED') {
+                if (name === 'doc') {
+                  errors.push('Doc audit cannot be SKIPPED.');
+                } else if (!isTrivialNonCode) {
+                  errors.push(`${name} audit may only be SKIPPED on non-Rust diffs under 30 lines.`);
+                }
+                continue;
+              }
+              if (row.verdict !== 'PASS') {
+                errors.push(`${name} audit verdict must be PASS before undrafting (found \`${row.verdict}\`).`);
+              }
+              if (!/^[0-9a-f]{7,40}$/.test(row.sha) || !pr.head.sha.toLowerCase().startsWith(row.sha)) {
+                errors.push(`${name} audited HEAD \`${row.sha}\` does not match current PR HEAD \`${headSha7}\`.`);
+              }
+            }
+
+            const patternRow = rows.get('pattern');
+            if (patternRow && /new-pattern\s*:\s*yes/i.test(patternRow.notes) && !labels.has('new-pattern')) {
+              errors.push('Pattern audit reports `new-pattern: yes`, but the `new-pattern` label is missing.');
+            }
+
+            const dismissedMatch = body.match(/##\s+Dismissed or Deferred Audit Notes\s*\n([\s\S]*?)(\n##\s+|$)/i);
+            const dismissedText = dismissedMatch ? dismissedMatch[1].trim() : '';
+            const hasDismissedNotes = dismissedText.length > 0 && !/^none\.?$/i.test(dismissedText);
+
+            const escalationReasons = [];
+            if (labels.has('new-pattern')) escalationReasons.push('`new-pattern` label is present');
+            if (labels.has('needs-human-escalation')) escalationReasons.push('`needs-human-escalation` label is present');
+            if (hasDismissedNotes) escalationReasons.push('dismissed or deferred audit notes are present');
+            if (touchesDeps) escalationReasons.push('`Cargo.toml` or `Cargo.lock` changed');
+            if (changedLines > 400) escalationReasons.push(`diff size is ${changedLines} lines (> 400)`);
+
+            const tier = escalationReasons.length > 0 ? 'Deep review' : 'Speedy review';
+            await core.summary
+              .addHeading(`PR Review Tier: ${tier}`, 3)
+              .addRaw(`HEAD: \`${headSha7}\` | Changed lines: ${changedLines} | Files: ${files.length}\n\n`)
+              .addList(
+                escalationReasons.length > 0
+                  ? escalationReasons
+                  : ['No escalation triggers detected (verify test diff, public API/deps, and audit summary).']
+              )
+              .write();
+
+            if (errors.length > 0) {
+              for (const err of errors) {
+                core.error(err);
+              }
+              core.setFailed(`PR hygiene gate failed with ${errors.length} issue(s).`);
+            }
