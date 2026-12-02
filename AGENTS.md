@@ -26,6 +26,7 @@ While `six86` remains a small-to-medium workspace (a handful of crates, under ~1
 ## Workflow Rules
 
 - Load `.agents/skills/technical-writing/SKILL.md` for prose and comments, and `.agents/skills/git-commit/SKILL.md` before committing.
+- Follow `.agents/skills/issue-writing/SKILL.md` when creating, splitting, or revising GitHub issues.
 - Follow `.agents/skills/pr-workflow/SKILL.md` before opening, updating, or undrafting a pull request.
 - Use `.agents/skills/dev-setup/SKILL.md` when onboarding a machine or installing missing local tools.
 - Run `just check` before committing.
