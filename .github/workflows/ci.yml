@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTDOCFLAGS: "-D warnings"
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install NASM oracle (nasm and ndisasm)
+        run: sudo apt-get update && sudo apt-get install -y nasm
+
+      - name: Build emu2 headless 8086/DOS runner
+        run: |
+          mkdir -p .tools
+          git clone --depth 1 https://github.com/dmsc/emu2.git .tools/emu2-src
+          make -C .tools/emu2-src
+          install -m 0755 .tools/emu2-src/emu2 "$HOME/.local/bin/emu2"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Format check
+        run: cargo fmt --all -- --check
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Test
+        run: cargo test --workspace
+
+      - name: Rustdoc check
+        run: cargo doc --workspace --no-deps
