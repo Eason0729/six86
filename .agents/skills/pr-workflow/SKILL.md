@@ -17,7 +17,8 @@ GitHub hosts issues, labels, draft pull requests, and deterministic checks only.
 Read the target GitHub issue with `gh issue view <number>`.
 
 - If the issue has the `design-first` label, stop before editing production files.
-- Agree with the user on core types, module boundaries, invariants, and one vertical slice first.
+- Agree with the user on core types, module boundaries, invariants, and one minimal working example first.
+- Filter every design question through the three-tier decision rule in `.agents/skills/issue-writing/SKILL.md`: omit Tier 1 trivial choices, cite implementer precedent with a recommendation for Tier 2 choices, and present Tier 3 choices neutrally without a recommendation. Never propose dropping spec requirements or valid inputs to simplify internal types.
 - If the issue has the `follows-pattern` label or has no design label, proceed to implementation.
 
 Work on a dedicated feature branch. Never commit directly to `main` for PR work.
