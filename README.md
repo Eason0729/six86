@@ -21,4 +21,4 @@ Each crate defines its interface and verification contract in its `Cargo.toml` d
 - Course specification: [docs/spec.md](docs/spec.md) summarizes the SiX86 ISA, directives, memory layout, and grading tiers from the course PDF.
 - Build and verification: [docs/build-instructions.md](docs/build-instructions.md) covers the headless verification toolchain (`iced-x86`, `nasm`, `emu2`, `dosemu2`) and Windows host packaging.
 - Script runner: This repository uses `just` (`justfile`) as its script runner; run `just --list` for available commands.
-- Agent skills: Shared skills for technical prose, documentation, and semantic commits live in `.agents/skills/` (`technical-writing` and `git-commit`).
+- Agent skills: Shared skills live in `.agents/skills/` (`technical-writing`, `git-commit`, `pr-workflow`, and `dev-setup`).

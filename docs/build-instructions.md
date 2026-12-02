@@ -8,6 +8,7 @@ Development and GitHub Actions CI run headlessly on Linux without a GUI virtual 
 - Script runner: `just` (run `just --list` to inspect available recipes).
 - 8086 oracle: `nasm` and `ndisasm` (optional for local unit tests; installed in CI).
 - Headless DOS runner: [`emu2`](https://github.com/dmsc/emu2) on `PATH`. Build from source with `git clone --depth 1 https://github.com/dmsc/emu2.git && make -C emu2` and install `emu2` to `~/.local/bin/emu2`.
+- GitHub CLI: `gh` (authenticated with your own GitHub account for `.agents/skills/pr-workflow/SKILL.md`).
 
 ## Headless Verification Layers
 
