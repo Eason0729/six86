@@ -57,6 +57,8 @@ impl Operation {
 
 #[cfg(test)]
 mod tests {
+    use strum::IntoEnumIterator;
+
     use super::*;
 
     #[test]
@@ -73,70 +75,13 @@ mod tests {
 
     #[test]
     fn every_operation_has_a_mnemonic_row() {
-        let all = [
-            Operation::LoadByte,
-            Operation::LoadWord,
-            Operation::StoreByte,
-            Operation::StoreWord,
-            Operation::Return,
-            Operation::Interrupt,
-            Operation::Push,
-            Operation::Pop,
-            Operation::Add,
-            Operation::Subtract,
-            Operation::And,
-            Operation::Or,
-            Operation::Xor,
-            Operation::Not,
-            Operation::Multiply,
-            Operation::Divide,
-            Operation::Increment,
-            Operation::Decrement,
-            Operation::ShiftLeft,
-            Operation::ShiftRight,
-            Operation::ShiftArithmeticLeft,
-            Operation::ShiftArithmeticRight,
-            Operation::RotateLeft,
-            Operation::RotateRight,
-            Operation::RotateCarryLeft,
-            Operation::RotateCarryRight,
-        ];
-        for operation in all {
-            // A new `Operation` variant stops this match from compiling until `all` lists it.
-            match operation {
-                Operation::LoadByte
-                | Operation::LoadWord
-                | Operation::StoreByte
-                | Operation::StoreWord
-                | Operation::Return
-                | Operation::Interrupt
-                | Operation::Push
-                | Operation::Pop
-                | Operation::Add
-                | Operation::Subtract
-                | Operation::And
-                | Operation::Or
-                | Operation::Xor
-                | Operation::Not
-                | Operation::Multiply
-                | Operation::Divide
-                | Operation::Increment
-                | Operation::Decrement
-                | Operation::ShiftLeft
-                | Operation::ShiftRight
-                | Operation::ShiftArithmeticLeft
-                | Operation::ShiftArithmeticRight
-                | Operation::RotateLeft
-                | Operation::RotateRight
-                | Operation::RotateCarryLeft
-                | Operation::RotateCarryRight => {}
-            }
+        for operation in Operation::iter() {
             assert!(
                 MNEMONICS.iter().any(|&(_, listed)| listed == operation),
                 "{operation:?} has no MNEMONICS row"
             );
         }
-        assert_eq!(MNEMONICS.len(), all.len());
+        assert_eq!(MNEMONICS.len(), Operation::iter().count());
     }
 
     #[test]

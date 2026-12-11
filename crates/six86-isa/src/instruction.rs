@@ -5,6 +5,7 @@ use crate::register::Width;
 
 /// SiX86 operation, independent of its mnemonic spelling (see [`Operation::from_mnemonic`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[cfg_attr(test, derive(strum::EnumIter))]
 pub enum Operation {
     /// 8086 `MOV` of a byte into a register.
     LoadByte,
