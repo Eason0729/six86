@@ -118,6 +118,41 @@ fn arithmetic_immediate_forms_match_nasm() {
 }
 
 #[test]
+fn arithmetic_immediate_forms_for_every_operation() {
+    let constant = |value| Operand::Immediate(Immediate::Constant(value));
+    let symbolic = Operand::Immediate(Immediate::Symbolic(5));
+    let si = Operand::Memory(Memory::Indirect(IndirectReg::Si));
+    for operation in ARITHMETIC {
+        let new = |dst, src| Instruction::new(operation, [dst, src]);
+        for (instruction, form) in [
+            (new(Reg8::Al.into(), constant(5)), "AL_imm8"),
+            (new(Reg8::Dh.into(), constant(-1)), "rm8_imm8"),
+            (new(Reg16::Ax.into(), constant(-128)), "rm16_imm8"),
+            (new(Reg16::Ax.into(), constant(128)), "AX_imm16"),
+            (new(Reg16::Ax.into(), symbolic), "AX_imm16"),
+            (new(Reg16::Di.into(), constant(127)), "rm16_imm8"),
+            (new(Reg16::Di.into(), symbolic), "rm16_imm16"),
+            (new(si, constant(5)).with_width(Width::Byte), "rm8_imm8"),
+            (new(si, symbolic).with_width(Width::Word), "rm16_imm16"),
+        ] {
+            let decoded = decode_instruction(&instruction);
+            decoded.assert_form(operation, form);
+            let Operand::Immediate(value) = instruction.operands[1] else {
+                unreachable!("every case has an immediate source");
+            };
+            let mask = if matches!(form, "AL_imm8" | "rm8_imm8") {
+                0xFF
+            } else {
+                0xFFFF
+            };
+            let field = decoded.instruction.immediate(1) & mask;
+            let expected = i64::from(value.value()).cast_unsigned() & mask;
+            assert_eq!(field, expected, "{instruction:?}");
+        }
+    }
+}
+
+#[test]
 fn symbolic_immediate_length_is_independent_of_its_value() {
     for value in [0, 5, 0xFFFF] {
         let instruction = Instruction::new(
@@ -161,19 +196,27 @@ fn arithmetic_rejects_invalid_operands() {
                     found: Width::Byte,
                 },
             ),
-            (
-                [al, Immediate::Constant(256).into()],
-                None,
-                EncodeError::ImmediateOutOfRange {
-                    value: 256,
-                    min: -128,
-                    max: 255,
-                },
-            ),
         ] {
             let mut instruction = Instruction::new(operation, operands);
             instruction.width = width;
             assert_instruction_error(&instruction, expected);
+        }
+        for (dst, value, min, max) in [
+            (al, Immediate::Constant(256), -128, 255),
+            (al, Immediate::Constant(-129), -128, 255),
+            (ax, Immediate::Constant(65536), -32768, 65535),
+            (ax, Immediate::Constant(-32769), -32768, 65535),
+            (ax, Immediate::Symbolic(65536), -32768, 65535),
+        ] {
+            assert_error(
+                operation,
+                &[dst, value.into()],
+                EncodeError::ImmediateOutOfRange {
+                    value: value.value(),
+                    min,
+                    max,
+                },
+            );
         }
         assert_error(
             operation,
