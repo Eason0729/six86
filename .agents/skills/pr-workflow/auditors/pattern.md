@@ -45,8 +45,8 @@ Must be fixed before undrafting. Flag only concrete violations:
 Does not fail the agent audit by itself, but sets `New pattern introduced: yes` so the PR gets the `new-pattern` label for deep human review.
 
 Flag as `new-pattern` when the diff introduces any of these for the first time in the repository:
-- A new cross-module abstraction, trait hierarchy, or error taxonomy.
-- A new IR schema, object codec architecture, assembler pass structure, or linker pipeline stage.
+- A new cross-module abstraction, trait hierarchy, or error type design.
+- A new IR schema, object codec design, assembler pass structure, or linker pass structure.
 - A new public API convention, CLI flag convention, or test harness pattern that future PRs will copy.
 
 ### 3. advisory (non-blocking; do not churn this PR)
