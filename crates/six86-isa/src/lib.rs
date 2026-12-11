@@ -14,3 +14,11 @@
 //! Unit tests decode every emitted byte sequence in-process with `iced-x86` to verify opcode,
 //! ModR/M, displacement, and immediate fields. Differential tests cross-check edge cases against
 //! `nasm` and `ndisasm -b 16`.
+
+mod error;
+mod operand;
+mod register;
+
+pub use error::EncodeError;
+pub use operand::{IndirectReg, Memory, Operand};
+pub use register::{Reg8, Reg16, Register, Width};
