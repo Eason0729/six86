@@ -25,5 +25,5 @@ mod register;
 pub use encode::{EncodedInstruction, Fixup};
 pub use error::EncodeError;
 pub use instruction::{Instruction, Operation};
-pub use operand::{IndirectReg, Memory, Operand};
+pub use operand::{Immediate, IndirectReg, Memory, Operand};
 pub use register::{Reg8, Reg16, Register, Width};

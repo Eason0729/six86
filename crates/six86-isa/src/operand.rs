@@ -43,10 +43,28 @@ pub enum Memory {
     Indirect(IndirectReg),
 }
 
+/// Immediate value, tagged by whether Pass 1 knows its final value.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Immediate {
+    /// Final in Pass 1 and never relocated; the encoder can choose a shorter form for its value.
+    Constant(i32),
+    /// Relocatable, external, or defined after use; the encoder always emits a full-width field.
+    Symbolic(i32),
+}
+
+impl Immediate {
+    #[must_use]
+    pub const fn value(self) -> i32 {
+        match self {
+            Self::Constant(value) | Self::Symbolic(value) => value,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Operand {
     Register(Register),
-    Immediate(i32),
+    Immediate(Immediate),
     Memory(Memory),
 }
 
@@ -65,6 +83,12 @@ impl From<Reg8> for Operand {
 impl From<Reg16> for Operand {
     fn from(reg: Reg16) -> Self {
         Self::Register(reg.into())
+    }
+}
+
+impl From<Immediate> for Operand {
+    fn from(immediate: Immediate) -> Self {
+        Self::Immediate(immediate)
     }
 }
 

@@ -1,8 +1,8 @@
 use iced_x86::{Code, ConstantOffsets, Decoder, DecoderOptions, OpKind, Register as Iced};
 
 use crate::{
-    EncodeError, EncodedInstruction, IndirectReg, Instruction, Memory, Operand, Operation, Reg8,
-    Reg16, Register, Width,
+    EncodeError, EncodedInstruction, Immediate, IndirectReg, Instruction, Memory, Operand,
+    Operation, Reg8, Reg16, Register, Width,
 };
 
 const REG8: [Reg8; 8] = [
@@ -169,7 +169,7 @@ fn load_byte_register_from_immediate() {
         ] {
             let decoded = decode(
                 Operation::LoadByte,
-                &[dst.into(), Operand::Immediate(value)],
+                &[dst.into(), Operand::Immediate(Immediate::Constant(value))],
             );
             assert_eq!(decoded.instruction.code(), Code::Mov_r8_imm8);
             assert_eq!(decoded.instruction.op0_register(), iced_register(dst));
@@ -184,16 +184,14 @@ fn load_byte_register_from_immediate() {
 #[test]
 fn load_word_register_from_immediate() {
     for dst in registers(Width::Word) {
-        for (value, word) in [
-            (0, 0x0000),
-            (0x1234, 0x1234),
-            (65535, 0xFFFF),
-            (-32768, 0x8000),
+        for (immediate, word) in [
+            (Immediate::Constant(0), 0x0000),
+            (Immediate::Constant(0x1234), 0x1234),
+            (Immediate::Constant(65535), 0xFFFF),
+            (Immediate::Constant(-32768), 0x8000),
+            (Immediate::Symbolic(5), 0x0005),
         ] {
-            let decoded = decode(
-                Operation::LoadWord,
-                &[dst.into(), Operand::Immediate(value)],
-            );
+            let decoded = decode(Operation::LoadWord, &[dst.into(), immediate.into()]);
             assert_eq!(decoded.instruction.code(), Code::Mov_r16_imm16);
             assert_eq!(decoded.instruction.op0_register(), iced_register(dst));
             assert_eq!(decoded.instruction.immediate16(), word);
@@ -291,7 +289,10 @@ fn return_encodes_near_ret() {
 #[test]
 fn interrupt_encodes_vector() {
     for vector in [0, 0x21, 255] {
-        let decoded = decode(Operation::Interrupt, &[Operand::Immediate(vector)]);
+        let decoded = decode(
+            Operation::Interrupt,
+            &[Operand::Immediate(Immediate::Constant(vector))],
+        );
         assert_eq!(decoded.instruction.code(), Code::Int_imm8);
         assert_eq!(i32::from(decoded.instruction.immediate8()), vector);
         assert_eq!(decoded.offsets.immediate_size(), 1);
@@ -316,12 +317,15 @@ fn matches_nasm_reference_bytes() {
         ),
         (
             Operation::LoadWord,
-            vec![Reg16::Si.into(), Operand::Immediate(0x1234)],
+            vec![
+                Reg16::Si.into(),
+                Operand::Immediate(Immediate::Constant(0x1234)),
+            ],
             &[0xBE, 0x34, 0x12],
         ),
         (
             Operation::LoadByte,
-            vec![Reg8::Ah.into(), Operand::Immediate(-1)],
+            vec![Reg8::Ah.into(), Operand::Immediate(Immediate::Constant(-1))],
             &[0xB4, 0xFF],
         ),
         (
@@ -347,7 +351,7 @@ fn matches_nasm_reference_bytes() {
         (Operation::Return, vec![], &[0xC3]),
         (
             Operation::Interrupt,
-            vec![Operand::Immediate(0x21)],
+            vec![Operand::Immediate(Immediate::Constant(0x21))],
             &[0xCD, 0x21],
         ),
     ];
@@ -366,7 +370,7 @@ fn assert_error(operation: Operation, operands: &[Operand], expected: EncodeErro
 #[test]
 fn rejects_wrong_operand_count() {
     let al = Operand::Register(Reg8::Al.into());
-    let imm = Operand::Immediate(0x21);
+    let imm = Operand::Immediate(Immediate::Constant(0x21));
     for (operation, operands, expected) in [
         (Operation::LoadByte, vec![al], 2),
         (Operation::StoreWord, vec![], 2),
@@ -415,7 +419,7 @@ fn rejects_mismatched_register_width() {
 #[test]
 fn rejects_unsupported_addressing() {
     let ax = Operand::Register(Reg16::Ax.into());
-    let imm = Operand::Immediate(1);
+    let imm = Operand::Immediate(Immediate::Constant(1));
     let direct = Operand::Memory(Memory::Direct(ADDRESS));
     let indirect = Operand::Memory(Memory::Indirect(IndirectReg::Bx));
     for (operation, operands, index) in [
@@ -449,7 +453,7 @@ fn rejects_out_of_range_immediates() {
         (Operation::Interrupt, vec![], -1, 0, 255),
     ] {
         let mut operands = operands;
-        operands.push(Operand::Immediate(value));
+        operands.push(Operand::Immediate(Immediate::Constant(value)));
         assert_error(
             operation,
             &operands,

@@ -45,7 +45,8 @@ impl Instruction {
         layout(self).map(|layout| layout.emit())
     }
 
-    /// The length is independent of address and immediate values; Pass 1 can pass placeholder `0`s.
+    /// The length is independent of direct addresses and [`Immediate::Symbolic`] values, so Pass 1
+    /// can pass placeholder `0`s for them.
     ///
     /// # Errors
     ///
@@ -121,12 +122,13 @@ fn layout(instruction: &Instruction) -> Result<Layout, EncodeError> {
         }
         Operation::Interrupt => {
             let [vector] = operands_of(operation, operands)?;
-            let Operand::Immediate(value) = vector else {
+            let Operand::Immediate(vector) = vector else {
                 return Err(EncodeError::UnsupportedAddressing {
                     operation,
                     index: 0,
                 });
             };
+            let value = vector.value();
             let vector = u8::try_from(value).map_err(|_| EncodeError::ImmediateOutOfRange {
                 value,
                 min: 0,
@@ -171,7 +173,7 @@ fn load(
         Operand::Immediate(value) => Ok(Layout {
             opcode: 0xB0 | (w << 3) | dst.encoding(),
             modrm: None,
-            tail: immediate(value, width)?,
+            tail: immediate(value.value(), width)?,
         }),
         Operand::Memory(Memory::Direct(address)) if dst.is_accumulator() => Ok(Layout {
             opcode: 0xA0 | w,
