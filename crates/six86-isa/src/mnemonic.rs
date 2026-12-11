@@ -1,7 +1,6 @@
 //! SiX86 mnemonic spellings for each [`Operation`].
 //!
-//! The course has not published the final SiX86 opcode table. When it does, update only
-//! [`MNEMONICS`].
+//! Update only [`MNEMONICS`] when the course publishes the final SiX86 opcode table.
 
 use crate::instruction::Operation;
 
@@ -15,7 +14,7 @@ const MNEMONICS: [(&str, Operation); 6] = [
 ];
 
 impl Operation {
-    /// Looks up an operation by its SiX86 mnemonic, ignoring ASCII case.
+    /// Ignores ASCII case.
     #[must_use]
     pub fn from_mnemonic(name: &str) -> Option<Self> {
         MNEMONICS

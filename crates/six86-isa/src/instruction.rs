@@ -19,7 +19,7 @@ pub enum Operation {
     Interrupt,
 }
 
-/// Operation with its operands in 8086 order: destination first, then source.
+/// Operands are in 8086 order, destination first; the operation fixes memory and immediate widths.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Instruction {
     pub operation: Operation,

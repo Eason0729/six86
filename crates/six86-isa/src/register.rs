@@ -18,7 +18,7 @@ impl fmt::Display for Width {
     }
 }
 
-/// 8-bit register; the discriminant is the 3-bit 8086 register field value.
+/// The discriminant is the 3-bit 8086 register field value.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Reg8 {
     Al = 0b000,
@@ -45,7 +45,7 @@ impl fmt::Display for Reg8 {
     }
 }
 
-/// 16-bit register; the discriminant is the 3-bit 8086 register field value.
+/// The discriminant is the 3-bit 8086 register field value.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Reg16 {
     Ax = 0b000,

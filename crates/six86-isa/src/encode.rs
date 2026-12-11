@@ -7,9 +7,7 @@ use crate::register::{Register, Width};
 
 const MAX_LEN: usize = 4;
 
-/// Location of a 16-bit little-endian direct address or immediate inside an encoded instruction.
-///
-/// The assembler relocates this field when the operand refers to a relocatable symbol.
+/// 16-bit address or immediate field; the assembler relocates it for relocatable symbols.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Fixup {
     /// Byte offset from the first byte of the instruction.
@@ -37,10 +35,7 @@ impl EncodedInstruction {
 }
 
 impl Instruction {
-    /// Encodes the instruction as 16-bit 8086 machine code.
-    ///
-    /// `MOV` between `AL` or `AX` and a direct address uses the short accumulator forms
-    /// (`A0`..`A3`), and register-to-register loads use `88`/`89`, as `nasm` does.
+    /// Uses the `nasm` forms: `A0`..`A3` for `AL`/`AX` direct moves, `88`/`89` for register moves.
     ///
     /// # Errors
     ///
@@ -50,11 +45,7 @@ impl Instruction {
         layout(self).map(|layout| layout.emit())
     }
 
-    /// Byte length of [`Instruction::encode`]'s output.
-    ///
-    /// The length depends only on the operation and the operand kinds, registers, and widths, not
-    /// on direct address or immediate values. Pass 1 can therefore use placeholder values for
-    /// unresolved symbols.
+    /// Ignores address and immediate values, so Pass 1 can use placeholders for unknown symbols.
     ///
     /// # Errors
     ///

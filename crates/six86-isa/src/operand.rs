@@ -26,8 +26,6 @@ impl IndirectReg {
 impl TryFrom<Reg16> for IndirectReg {
     type Error = EncodeError;
 
-    /// Fails with [`EncodeError::UnsupportedIndirectRegister`] for registers other than
-    /// `BX`, `SI`, and `DI`.
     fn try_from(reg: Reg16) -> Result<Self, Self::Error> {
         match reg {
             Reg16::Bx => Ok(Self::Bx),
@@ -38,7 +36,6 @@ impl TryFrom<Reg16> for IndirectReg {
     }
 }
 
-/// Memory operand; the instruction's operation determines the access width.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Memory {
     /// 16-bit offset in the single SiX86 segment.
@@ -49,7 +46,6 @@ pub enum Memory {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Operand {
     Register(Register),
-    /// Signed or unsigned value; the encoder checks it against the operation's operand width.
     Immediate(i32),
     Memory(Memory),
 }

@@ -19,7 +19,6 @@ pub enum EncodeError {
         expected: Width,
         found: Width,
     },
-    /// The operation does not accept the addressing mode of the operand at `index`.
     UnsupportedAddressing {
         operation: Operation,
         index: usize,
@@ -29,7 +28,6 @@ pub enum EncodeError {
         min: i32,
         max: i32,
     },
-    /// Register indirect addressing accepts only `BX`, `SI`, and `DI`.
     UnsupportedIndirectRegister(Reg16),
 }
 
