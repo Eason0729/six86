@@ -31,7 +31,7 @@ jobs:
           mkdir -p .tools
           git clone --depth 1 https://github.com/dmsc/emu2.git .tools/emu2-src
           make -C .tools/emu2-src
-          install -m 0755 .tools/emu2-src/emu2 "$HOME/.local/bin/emu2"
+          install -D -m 0755 .tools/emu2-src/emu2 "$HOME/.local/bin/emu2"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
       - name: Format check
