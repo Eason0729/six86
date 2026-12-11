@@ -158,6 +158,14 @@ impl Decoded {
             Operation::Divide => "Div",
             Operation::Increment => "Inc",
             Operation::Decrement => "Dec",
+            // `iced-x86` decodes `SAL` (`/4`) as `SHL`; it reserves the `Sal` code for `/6`.
+            Operation::ShiftLeft | Operation::ShiftArithmeticLeft => "Shl",
+            Operation::ShiftRight => "Shr",
+            Operation::ShiftArithmeticRight => "Sar",
+            Operation::RotateLeft => "Rol",
+            Operation::RotateRight => "Ror",
+            Operation::RotateCarryLeft => "Rcl",
+            Operation::RotateCarryRight => "Rcr",
             _ => unreachable!("{operation:?} has no form-named test"),
         };
         let code = format!("{:?}", self.instruction.code());
@@ -569,5 +577,6 @@ fn fixed_width_operations_reject_another_explicit_width() {
 }
 
 mod arithmetic;
+mod shift;
 mod single;
 mod stack;

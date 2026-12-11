@@ -3,7 +3,7 @@
 use crate::error::EncodeError;
 use crate::instruction::{Instruction, Operation};
 use crate::operand::{Immediate, Memory, Operand};
-use crate::register::{Register, Width};
+use crate::register::{Reg8, Register, Width};
 
 const MAX_LEN: usize = 4;
 
@@ -184,6 +184,16 @@ fn layout(instruction: &Instruction) -> Result<Layout, EncodeError> {
         Operation::Divide => single(instruction, 0xF6, 6, operands_of(operation, operands)?),
         Operation::Increment => single(instruction, 0xFE, 0, operands_of(operation, operands)?),
         Operation::Decrement => single(instruction, 0xFE, 1, operands_of(operation, operands)?),
+        Operation::RotateLeft => shift(instruction, 0, operands_of(operation, operands)?),
+        Operation::RotateRight => shift(instruction, 1, operands_of(operation, operands)?),
+        Operation::RotateCarryLeft => shift(instruction, 2, operands_of(operation, operands)?),
+        Operation::RotateCarryRight => shift(instruction, 3, operands_of(operation, operands)?),
+        // `SAL` and `SHL` share `/4`; `/6` is undocumented.
+        Operation::ShiftLeft | Operation::ShiftArithmeticLeft => {
+            shift(instruction, 4, operands_of(operation, operands)?)
+        }
+        Operation::ShiftRight => shift(instruction, 5, operands_of(operation, operands)?),
+        Operation::ShiftArithmeticRight => shift(instruction, 7, operands_of(operation, operands)?),
     }
 }
 
@@ -444,6 +454,28 @@ fn single(
     }
     Ok(Layout {
         opcode: opcode | w_bit(width),
+        modrm: Some(modrm),
+        tail,
+    })
+}
+
+/// Encodes `D0`/`D1 /digit` for a count of 1 and `D2`/`D3 /digit` for a count in `CL`.
+fn shift(
+    instruction: &Instruction,
+    digit: u8,
+    [target, count]: [Operand; 2],
+) -> Result<Layout, EncodeError> {
+    let operation = instruction.operation;
+    let (modrm, tail) = rm_modrm(operation, 0, digit, target)?;
+    let w = w_bit(operand_width(instruction, &[target])?);
+    let opcode = match count {
+        Operand::Immediate(Immediate::Constant(1)) => 0xD0,
+        Operand::Register(Register::Byte(Reg8::Cl)) => 0xD2,
+        // Other counts need the 80186 `C0`/`C1 /digit ib` forms.
+        _ => return Err(EncodeError::ShiftCount { operation }),
+    };
+    Ok(Layout {
+        opcode: opcode | w,
         modrm: Some(modrm),
         tail,
     })

@@ -42,6 +42,22 @@ pub enum Operation {
     Increment,
     /// 8086 `DEC`.
     Decrement,
+    /// 8086 `SHL`.
+    ShiftLeft,
+    /// 8086 `SHR`.
+    ShiftRight,
+    /// 8086 `SAL`, which has the same encoding as `SHL`.
+    ShiftArithmeticLeft,
+    /// 8086 `SAR`.
+    ShiftArithmeticRight,
+    /// 8086 `ROL`.
+    RotateLeft,
+    /// 8086 `ROR`.
+    RotateRight,
+    /// 8086 `RCL`.
+    RotateCarryLeft,
+    /// 8086 `RCR`.
+    RotateCarryRight,
 }
 
 /// Operands are in 8086 order, destination first.

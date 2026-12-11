@@ -4,7 +4,7 @@
 
 use crate::instruction::Operation;
 
-const MNEMONICS: [(&str, Operation); 18] = [
+const MNEMONICS: [(&str, Operation); 26] = [
     ("LDB", Operation::LoadByte),
     ("LDW", Operation::LoadWord),
     ("STB", Operation::StoreByte),
@@ -23,6 +23,14 @@ const MNEMONICS: [(&str, Operation); 18] = [
     ("DIV", Operation::Divide),
     ("INC", Operation::Increment),
     ("DEC", Operation::Decrement),
+    ("SHL", Operation::ShiftLeft),
+    ("SHR", Operation::ShiftRight),
+    ("SAL", Operation::ShiftArithmeticLeft),
+    ("SAR", Operation::ShiftArithmeticRight),
+    ("ROL", Operation::RotateLeft),
+    ("ROR", Operation::RotateRight),
+    ("RCL", Operation::RotateCarryLeft),
+    ("RCR", Operation::RotateCarryRight),
 ];
 
 impl Operation {
@@ -84,6 +92,14 @@ mod tests {
             Operation::Divide,
             Operation::Increment,
             Operation::Decrement,
+            Operation::ShiftLeft,
+            Operation::ShiftRight,
+            Operation::ShiftArithmeticLeft,
+            Operation::ShiftArithmeticRight,
+            Operation::RotateLeft,
+            Operation::RotateRight,
+            Operation::RotateCarryLeft,
+            Operation::RotateCarryRight,
         ];
         for operation in all {
             // A new `Operation` variant stops this match from compiling until `all` lists it.
@@ -105,7 +121,15 @@ mod tests {
                 | Operation::Multiply
                 | Operation::Divide
                 | Operation::Increment
-                | Operation::Decrement => {}
+                | Operation::Decrement
+                | Operation::ShiftLeft
+                | Operation::ShiftRight
+                | Operation::ShiftArithmeticLeft
+                | Operation::ShiftArithmeticRight
+                | Operation::RotateLeft
+                | Operation::RotateRight
+                | Operation::RotateCarryLeft
+                | Operation::RotateCarryRight => {}
             }
             assert!(
                 MNEMONICS.iter().any(|&(_, listed)| listed == operation),

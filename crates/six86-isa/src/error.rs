@@ -41,6 +41,10 @@ pub enum EncodeError {
         max: i32,
     },
     UnsupportedIndirectRegister(Reg16),
+    /// The shift or rotate count is neither the constant 1 nor `CL`.
+    ShiftCount {
+        operation: Operation,
+    },
 }
 
 impl fmt::Display for EncodeError {
@@ -93,6 +97,9 @@ impl fmt::Display for EncodeError {
                 f,
                 "register indirect addressing accepts BX, SI, or DI, found {reg}"
             ),
+            Self::ShiftCount { operation } => {
+                write!(f, "{} count must be 1 or CL", operation.mnemonic())
+            }
         }
     }
 }
