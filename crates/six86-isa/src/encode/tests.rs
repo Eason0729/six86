@@ -542,4 +542,5 @@ fn fixed_width_operations_reject_another_explicit_width() {
     }
 }
 
+mod arithmetic;
 mod stack;

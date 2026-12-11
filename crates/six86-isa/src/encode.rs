@@ -2,7 +2,7 @@
 
 use crate::error::EncodeError;
 use crate::instruction::{Instruction, Operation};
-use crate::operand::{Memory, Operand};
+use crate::operand::{Immediate, Memory, Operand};
 use crate::register::{Register, Width};
 
 const MAX_LEN: usize = 4;
@@ -174,10 +174,15 @@ fn layout(instruction: &Instruction) -> Result<Layout, EncodeError> {
                 operands_of(operation, operands)?,
             )
         }
+        Operation::Add => arithmetic(instruction, 0, operands_of(operation, operands)?),
+        Operation::Or => arithmetic(instruction, 1, operands_of(operation, operands)?),
+        Operation::And => arithmetic(instruction, 4, operands_of(operation, operands)?),
+        Operation::Subtract => arithmetic(instruction, 5, operands_of(operation, operands)?),
+        Operation::Xor => arithmetic(instruction, 6, operands_of(operation, operands)?),
     }
 }
 
-/// Returns `width`, the width that the operation fixes, if [`Instruction::width`] agrees with it.
+/// Returns `width`, from the operation or a register, if [`Instruction::width`] agrees with it.
 fn fixed_width(instruction: &Instruction, width: Width) -> Result<Width, EncodeError> {
     match instruction.width {
         Some(found) if found != width => Err(EncodeError::ExplicitWidthMismatch {
@@ -296,6 +301,136 @@ fn stack(
             operation,
             index: 0,
         }),
+    }
+}
+
+/// Width from the register operands in `operands`, or else from [`Instruction::width`].
+fn operand_width(instruction: &Instruction, operands: &[Operand]) -> Result<Width, EncodeError> {
+    let operation = instruction.operation;
+    let mut width = None;
+    for (index, operand) in operands.iter().enumerate() {
+        let Operand::Register(reg) = *operand else {
+            continue;
+        };
+        match width {
+            None => width = Some(reg.width()),
+            Some(expected) if expected != reg.width() => {
+                return Err(EncodeError::WidthMismatch {
+                    operation,
+                    index,
+                    expected,
+                    found: reg.width(),
+                });
+            }
+            Some(_) => {}
+        }
+    }
+    match width {
+        Some(width) => fixed_width(instruction, width),
+        None => instruction
+            .width
+            .ok_or(EncodeError::UnknownWidth { operation }),
+    }
+}
+
+/// Encodes a two-operand ALU operation; `digit` is its `/digit` in the `80`..`83` immediate group.
+fn arithmetic(
+    instruction: &Instruction,
+    digit: u8,
+    [dst, src]: [Operand; 2],
+) -> Result<Layout, EncodeError> {
+    let operation = instruction.operation;
+    let width = || operand_width(instruction, &[dst, src]);
+    // The register and accumulator forms carry the same `digit` in opcode bits 3 to 5.
+    let base = digit << 3;
+    match (dst, src) {
+        (Operand::Immediate(_), _) => Err(EncodeError::UnsupportedAddressing {
+            operation,
+            index: 0,
+        }),
+        (_, Operand::Register(reg)) => {
+            let w = w_bit(width()?);
+            let (modrm, tail) = rm_modrm(operation, 0, reg.encoding(), dst)?;
+            Ok(Layout {
+                opcode: base | w,
+                modrm: Some(modrm),
+                tail,
+            })
+        }
+        (Operand::Register(reg), Operand::Memory(memory)) => {
+            let w = w_bit(width()?);
+            let (modrm, tail) = memory_modrm(reg.encoding(), memory);
+            Ok(Layout {
+                opcode: base | 0b10 | w,
+                modrm: Some(modrm),
+                tail,
+            })
+        }
+        (Operand::Register(reg), Operand::Immediate(value)) => arithmetic_immediate(
+            digit,
+            width()?,
+            modrm(0b11, digit, reg.encoding()),
+            reg.is_accumulator(),
+            value,
+        ),
+        (Operand::Memory(Memory::Indirect(base)), Operand::Immediate(value)) => {
+            arithmetic_immediate(digit, width()?, modrm(0b00, digit, base.rm()), false, value)
+        }
+        // 8086 has no memory-to-memory form; a direct address with an immediate needs 5 or 6 bytes.
+        (Operand::Memory(_), Operand::Memory(_) | Operand::Immediate(_)) => {
+            Err(EncodeError::UnsupportedAddressing {
+                operation,
+                index: 1,
+            })
+        }
+    }
+}
+
+/// Picks the shortest of `04`/`05`, `80 /digit ib`, `81 /digit iw`, and `83 /digit ib`.
+fn arithmetic_immediate(
+    digit: u8,
+    width: Width,
+    modrm: u8,
+    accumulator: bool,
+    value: Immediate,
+) -> Result<Layout, EncodeError> {
+    let w = w_bit(width);
+    let tail = immediate(value.value(), width)?;
+    // `83 /digit ib` sign-extends its byte to a word; `nasm` prefers it to `05 iw` for `AX` too.
+    if let (Immediate::Constant(_), Tail::Word(word)) = (value, &tail)
+        && let Ok(byte) = i8::try_from(word.cast_signed())
+    {
+        return Ok(Layout {
+            opcode: 0x83,
+            modrm: Some(modrm),
+            tail: Tail::Byte(byte.cast_unsigned()),
+        });
+    }
+    if accumulator {
+        return Ok(Layout {
+            opcode: (digit << 3) | 0b100 | w,
+            modrm: None,
+            tail,
+        });
+    }
+    Ok(Layout {
+        opcode: 0x80 | w,
+        modrm: Some(modrm),
+        tail,
+    })
+}
+
+/// ModR/M byte and trailing field for a register or memory operand in the `r/m` field.
+fn rm_modrm(
+    operation: Operation,
+    index: usize,
+    reg: u8,
+    operand: Operand,
+) -> Result<(u8, Tail), EncodeError> {
+    match operand {
+        Operand::Register(rm) => Ok((modrm(0b11, reg, rm.encoding()), Tail::None)),
+        Operand::Memory(memory) => Ok(memory_modrm(reg, memory)),
+        Operand::Immediate(_) => Err(EncodeError::UnsupportedAddressing { operation, index }),
     }
 }
 

@@ -26,6 +26,11 @@ pub enum EncodeError {
         expected: Width,
         found: Width,
     },
+    /// No register operand, the operation, or [`Instruction::width`](crate::Instruction::width)
+    /// gives the operand width.
+    UnknownWidth {
+        operation: Operation,
+    },
     UnsupportedAddressing {
         operation: Operation,
         index: usize,
@@ -68,6 +73,11 @@ impl fmt::Display for EncodeError {
             } => write!(
                 f,
                 "{} operands are {expected}, but the instruction width is {found}",
+                operation.mnemonic()
+            ),
+            Self::UnknownWidth { operation } => write!(
+                f,
+                "{} needs a register operand or an explicit operand width",
                 operation.mnemonic()
             ),
             Self::UnsupportedAddressing { operation, index } => write!(

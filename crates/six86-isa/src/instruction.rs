@@ -22,14 +22,24 @@ pub enum Operation {
     Push,
     /// 8086 `POP` into a word register or a word in memory.
     Pop,
+    /// 8086 `ADD`.
+    Add,
+    /// 8086 `SUB`.
+    Subtract,
+    /// 8086 `AND`.
+    And,
+    /// 8086 `OR`.
+    Or,
+    /// 8086 `XOR`.
+    Xor,
 }
 
-/// Operands are in 8086 order, destination first; the operation fixes memory and immediate widths.
+/// Operands are in 8086 order, destination first.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Instruction {
     pub operation: Operation,
     pub operands: Vec<Operand>,
-    /// Width of operands without their own, such as `[BX]` in `INC [BX]`; `RET` and `INT` ignore it.
+    /// Width for operands without one, such as `[BX]` in `INC [BX]`; `RET` and `INT` ignore it.
     pub width: Option<Width>,
 }
 
