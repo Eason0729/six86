@@ -140,6 +140,18 @@ fn layout(instruction: &Instruction) -> Result<Layout, EncodeError> {
                 tail: Tail::Byte(vector),
             })
         }
+        Operation::Push => stack(
+            operation,
+            0x50,
+            (0xFF, 6),
+            operands_of(operation, operands)?,
+        ),
+        Operation::Pop => stack(
+            operation,
+            0x58,
+            (0x8F, 0),
+            operands_of(operation, operands)?,
+        ),
     }
 }
 
@@ -218,6 +230,38 @@ fn store(
                 tail,
             })
         }
+    }
+}
+
+/// Encodes a word register as `register_base + reg` and a word in memory as `opcode /digit`.
+fn stack(
+    operation: Operation,
+    register_base: u8,
+    (opcode, digit): (u8, u8),
+    [operand]: [Operand; 1],
+) -> Result<Layout, EncodeError> {
+    match operand {
+        Operand::Register(_) => {
+            let reg = register(operation, 0, operand, Width::Word)?;
+            Ok(Layout {
+                opcode: register_base | reg.encoding(),
+                modrm: None,
+                tail: Tail::None,
+            })
+        }
+        Operand::Memory(memory) => {
+            let (modrm, tail) = memory_modrm(digit, memory);
+            Ok(Layout {
+                opcode,
+                modrm: Some(modrm),
+                tail,
+            })
+        }
+        // `PUSH imm` first appears in the 80186.
+        Operand::Immediate(_) => Err(EncodeError::UnsupportedAddressing {
+            operation,
+            index: 0,
+        }),
     }
 }
 

@@ -461,3 +461,5 @@ fn rejects_out_of_range_immediates() {
         );
     }
 }
+
+mod stack;

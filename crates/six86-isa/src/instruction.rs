@@ -17,6 +17,10 @@ pub enum Operation {
     Return,
     /// 8086 `INT imm8`.
     Interrupt,
+    /// 8086 `PUSH` of a word register or a word in memory.
+    Push,
+    /// 8086 `POP` into a word register or a word in memory.
+    Pop,
 }
 
 /// Operands are in 8086 order, destination first; the operation fixes memory and immediate widths.
