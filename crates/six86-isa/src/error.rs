@@ -19,6 +19,13 @@ pub enum EncodeError {
         expected: Width,
         found: Width,
     },
+    /// [`Instruction::width`](crate::Instruction::width) differs from the width that the operation
+    /// or a register operand fixes.
+    ExplicitWidthMismatch {
+        operation: Operation,
+        expected: Width,
+        found: Width,
+    },
     UnsupportedAddressing {
         operation: Operation,
         index: usize,
@@ -53,6 +60,15 @@ impl fmt::Display for EncodeError {
                 "{} operand {} must be a {expected} register, found a {found} register",
                 operation.mnemonic(),
                 index + 1
+            ),
+            Self::ExplicitWidthMismatch {
+                operation,
+                expected,
+                found,
+            } => write!(
+                f,
+                "{} operands are {expected}, but the instruction width is {found}",
+                operation.mnemonic()
             ),
             Self::UnsupportedAddressing { operation, index } => write!(
                 f,

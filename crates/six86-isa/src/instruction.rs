@@ -1,6 +1,7 @@
 //! SiX86 operations and instructions before encoding.
 
 use crate::operand::Operand;
+use crate::register::Width;
 
 /// SiX86 operation, independent of its mnemonic spelling (see [`Operation::from_mnemonic`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -28,6 +29,8 @@ pub enum Operation {
 pub struct Instruction {
     pub operation: Operation,
     pub operands: Vec<Operand>,
+    /// Width of operands without their own, such as `[BX]` in `INC [BX]`; `RET` and `INT` ignore it.
+    pub width: Option<Width>,
 }
 
 impl Instruction {
@@ -36,6 +39,13 @@ impl Instruction {
         Self {
             operation,
             operands: operands.into(),
+            width: None,
         }
+    }
+
+    #[must_use]
+    pub const fn with_width(mut self, width: Width) -> Self {
+        self.width = Some(width);
+        self
     }
 }

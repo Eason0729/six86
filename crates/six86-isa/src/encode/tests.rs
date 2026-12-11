@@ -88,9 +88,12 @@ struct Decoded {
     offsets: ConstantOffsets,
 }
 
-/// Encodes, checks `encoded_len`, and decodes the bytes as one complete 16-bit instruction.
 fn decode(operation: Operation, operands: &[Operand]) -> Decoded {
-    let instruction = Instruction::new(operation, operands);
+    decode_instruction(&Instruction::new(operation, operands))
+}
+
+/// Encodes, checks `encoded_len`, and decodes the bytes as one complete 16-bit instruction.
+fn decode_instruction(instruction: &Instruction) -> Decoded {
     let encoded = instruction.encode().expect("valid instruction");
     let bytes = encoded.bytes();
     assert!((1..=4).contains(&bytes.len()), "{bytes:02X?}");
@@ -362,7 +365,10 @@ fn matches_nasm_reference_bytes() {
 }
 
 fn assert_error(operation: Operation, operands: &[Operand], expected: EncodeError) {
-    let instruction = Instruction::new(operation, operands);
+    assert_instruction_error(&Instruction::new(operation, operands), expected);
+}
+
+fn assert_instruction_error(instruction: &Instruction, expected: EncodeError) {
     assert_eq!(instruction.encode(), Err(expected));
     assert_eq!(instruction.encoded_len(), Err(expected));
 }
@@ -458,6 +464,67 @@ fn rejects_out_of_range_immediates() {
             operation,
             &operands,
             EncodeError::ImmediateOutOfRange { value, min, max },
+        );
+    }
+}
+
+#[test]
+fn fixed_width_operations_accept_a_matching_explicit_width() {
+    let bx = Operand::Memory(Memory::Indirect(IndirectReg::Bx));
+    for (operation, operands, width) in [
+        (Operation::LoadByte, vec![Reg8::Al.into(), bx], Width::Byte),
+        (
+            Operation::StoreWord,
+            vec![bx, Reg16::Ax.into()],
+            Width::Word,
+        ),
+        (Operation::Push, vec![bx], Width::Word),
+    ] {
+        let instruction = Instruction::new(operation, operands.clone()).with_width(width);
+        let plain = Instruction::new(operation, operands);
+        assert_eq!(instruction.encode(), plain.encode());
+        decode_instruction(&instruction);
+    }
+}
+
+#[test]
+fn fixed_width_operations_reject_another_explicit_width() {
+    let bx = Operand::Memory(Memory::Indirect(IndirectReg::Bx));
+    for (operation, operands, expected, found) in [
+        (
+            Operation::LoadByte,
+            vec![Reg8::Al.into(), bx],
+            Width::Byte,
+            Width::Word,
+        ),
+        (
+            Operation::LoadWord,
+            vec![Reg16::Ax.into(), bx],
+            Width::Word,
+            Width::Byte,
+        ),
+        (
+            Operation::StoreByte,
+            vec![bx, Reg8::Al.into()],
+            Width::Byte,
+            Width::Word,
+        ),
+        (
+            Operation::StoreWord,
+            vec![bx, Reg16::Ax.into()],
+            Width::Word,
+            Width::Byte,
+        ),
+        (Operation::Push, vec![bx], Width::Word, Width::Byte),
+        (Operation::Pop, vec![bx], Width::Word, Width::Byte),
+    ] {
+        assert_instruction_error(
+            &Instruction::new(operation, operands).with_width(found),
+            EncodeError::ExplicitWidthMismatch {
+                operation,
+                expected,
+                found,
+            },
         );
     }
 }

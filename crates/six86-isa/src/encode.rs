@@ -108,10 +108,26 @@ fn layout(instruction: &Instruction) -> Result<Layout, EncodeError> {
     let operation = instruction.operation;
     let operands = instruction.operands.as_slice();
     match operation {
-        Operation::LoadByte => load(operation, Width::Byte, operands_of(operation, operands)?),
-        Operation::LoadWord => load(operation, Width::Word, operands_of(operation, operands)?),
-        Operation::StoreByte => store(operation, Width::Byte, operands_of(operation, operands)?),
-        Operation::StoreWord => store(operation, Width::Word, operands_of(operation, operands)?),
+        Operation::LoadByte => load(
+            operation,
+            fixed_width(instruction, Width::Byte)?,
+            operands_of(operation, operands)?,
+        ),
+        Operation::LoadWord => load(
+            operation,
+            fixed_width(instruction, Width::Word)?,
+            operands_of(operation, operands)?,
+        ),
+        Operation::StoreByte => store(
+            operation,
+            fixed_width(instruction, Width::Byte)?,
+            operands_of(operation, operands)?,
+        ),
+        Operation::StoreWord => store(
+            operation,
+            fixed_width(instruction, Width::Word)?,
+            operands_of(operation, operands)?,
+        ),
         Operation::Return => {
             let [] = operands_of(operation, operands)?;
             Ok(Layout {
@@ -140,18 +156,36 @@ fn layout(instruction: &Instruction) -> Result<Layout, EncodeError> {
                 tail: Tail::Byte(vector),
             })
         }
-        Operation::Push => stack(
-            operation,
-            0x50,
-            (0xFF, 6),
-            operands_of(operation, operands)?,
-        ),
-        Operation::Pop => stack(
-            operation,
-            0x58,
-            (0x8F, 0),
-            operands_of(operation, operands)?,
-        ),
+        Operation::Push => {
+            fixed_width(instruction, Width::Word)?;
+            stack(
+                operation,
+                0x50,
+                (0xFF, 6),
+                operands_of(operation, operands)?,
+            )
+        }
+        Operation::Pop => {
+            fixed_width(instruction, Width::Word)?;
+            stack(
+                operation,
+                0x58,
+                (0x8F, 0),
+                operands_of(operation, operands)?,
+            )
+        }
+    }
+}
+
+/// Returns `width`, the width that the operation fixes, if [`Instruction::width`] agrees with it.
+fn fixed_width(instruction: &Instruction, width: Width) -> Result<Width, EncodeError> {
+    match instruction.width {
+        Some(found) if found != width => Err(EncodeError::ExplicitWidthMismatch {
+            operation: instruction.operation,
+            expected: width,
+            found,
+        }),
+        _ => Ok(width),
     }
 }
 
