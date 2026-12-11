@@ -27,6 +27,12 @@ const REG16: [Reg16; 8] = [
 ];
 const INDIRECT: [IndirectReg; 3] = [IndirectReg::Bx, IndirectReg::Si, IndirectReg::Di];
 const ADDRESS: u16 = 0x1234;
+const MEMORY: [Memory; 4] = [
+    Memory::Direct(ADDRESS),
+    Memory::Indirect(IndirectReg::Bx),
+    Memory::Indirect(IndirectReg::Si),
+    Memory::Indirect(IndirectReg::Di),
+];
 
 fn registers(width: Width) -> Vec<Register> {
     match width {
@@ -130,6 +136,13 @@ impl Decoded {
         assert_eq!(fixup.offset, self.offsets.displacement_offset());
         let field = &self.encoded.bytes()[fixup.offset..fixup.offset + 2];
         assert_eq!(field, ADDRESS.to_le_bytes());
+    }
+
+    fn assert_memory(&self, operand: u32, memory: Memory) {
+        match memory {
+            Memory::Direct(_) => self.assert_direct(operand),
+            Memory::Indirect(base) => self.assert_indirect(operand, base),
+        }
     }
 
     fn assert_indirect(&self, operand: u32, base: IndirectReg) {

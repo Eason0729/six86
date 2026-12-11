@@ -23,14 +23,10 @@ fn stack_word_register() {
 #[test]
 fn stack_word_in_memory() {
     for operation in [Operation::Push, Operation::Pop] {
-        let code = stack_codes(operation).1;
-        let decoded = decode(operation, &[Memory::Direct(ADDRESS).into()]);
-        assert_eq!(decoded.instruction.code(), code);
-        decoded.assert_direct(0);
-        for base in INDIRECT {
-            let decoded = decode(operation, &[Memory::Indirect(base).into()]);
-            assert_eq!(decoded.instruction.code(), code);
-            decoded.assert_indirect(0, base);
+        for memory in MEMORY {
+            let decoded = decode(operation, &[memory.into()]);
+            assert_eq!(decoded.instruction.code(), stack_codes(operation).1);
+            decoded.assert_memory(0, memory);
         }
     }
 }
