@@ -18,6 +18,8 @@
 //!   operation, not the operand, fixes the width of memory and immediate operands.
 //! - [`Instruction::encoded_len`] and [`Instruction::encode`] share one field layout, so Pass 1
 //!   lengths always match Pass 2 output.
+//! - [`EncodedInstruction::fixup`] reports the offset of the 16-bit direct address or immediate
+//!   field, which the assembler relocates when the operand refers to a relocatable symbol.
 //!
 //! # Verification
 //!
@@ -32,7 +34,7 @@ mod mnemonic;
 mod operand;
 mod register;
 
-pub use encode::EncodedInstruction;
+pub use encode::{EncodedInstruction, Fixup};
 pub use error::EncodeError;
 pub use instruction::{Instruction, Operation};
 pub use operand::{IndirectReg, Memory, Operand};

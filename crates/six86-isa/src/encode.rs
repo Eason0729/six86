@@ -2,15 +2,26 @@
 
 use crate::error::EncodeError;
 use crate::instruction::{Instruction, Operation};
-use crate::operand::Operand;
+use crate::operand::{Memory, Operand};
+use crate::register::{Register, Width};
 
 const MAX_LEN: usize = 4;
+
+/// Location of a 16-bit little-endian direct address or immediate inside an encoded instruction.
+///
+/// The assembler relocates this field when the operand refers to a relocatable symbol.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Fixup {
+    /// Byte offset from the first byte of the instruction.
+    pub offset: usize,
+}
 
 /// Machine code of one instruction, 1 to 4 bytes long.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct EncodedInstruction {
     bytes: [u8; MAX_LEN],
     len: usize,
+    fixup: Option<Fixup>,
 }
 
 impl EncodedInstruction {
@@ -18,15 +29,23 @@ impl EncodedInstruction {
     pub fn bytes(&self) -> &[u8] {
         &self.bytes[..self.len]
     }
+
+    #[must_use]
+    pub const fn fixup(&self) -> Option<Fixup> {
+        self.fixup
+    }
 }
 
 impl Instruction {
     /// Encodes the instruction as 16-bit 8086 machine code.
     ///
+    /// Loads from a direct address into `AL` or `AX` use the short accumulator forms
+    /// (`A0`, `A1`), and register-to-register loads use `88`/`89`, as `nasm` does.
+    ///
     /// # Errors
     ///
-    /// Returns an [`EncodeError`] when the operand count, an addressing mode, or an immediate
-    /// value is invalid for the operation.
+    /// Returns an [`EncodeError`] when the operand count, a register width, an addressing mode,
+    /// or an immediate value is invalid for the operation.
     pub fn encode(&self) -> Result<EncodedInstruction, EncodeError> {
         layout(self).map(|layout| layout.emit())
     }
@@ -48,6 +67,7 @@ impl Instruction {
 enum Tail {
     None,
     Byte(u8),
+    Word(u16),
 }
 
 /// Field layout shared by [`Instruction::encode`] and [`Instruction::encoded_len`].
@@ -62,6 +82,7 @@ impl Layout {
         let tail_len = match self.tail {
             Tail::None => 0,
             Tail::Byte(_) => 1,
+            Tail::Word(_) => 2,
         };
         1 + usize::from(self.modrm.is_some()) + tail_len
     }
@@ -74,14 +95,20 @@ impl Layout {
             bytes[len] = modrm;
             len += 1;
         }
+        let mut fixup = None;
         match self.tail {
             Tail::None => {}
             Tail::Byte(value) => {
                 bytes[len] = value;
                 len += 1;
             }
+            Tail::Word(value) => {
+                fixup = Some(Fixup { offset: len });
+                bytes[len..len + 2].copy_from_slice(&value.to_le_bytes());
+                len += 2;
+            }
         }
-        EncodedInstruction { bytes, len }
+        EncodedInstruction { bytes, len, fixup }
     }
 }
 
@@ -89,6 +116,8 @@ fn layout(instruction: &Instruction) -> Result<Layout, EncodeError> {
     let operation = instruction.operation;
     let operands = instruction.operands.as_slice();
     match operation {
+        Operation::LoadByte => load(operation, Width::Byte, operands_of(operation, operands)?),
+        Operation::LoadWord => load(operation, Width::Word, operands_of(operation, operands)?),
         Operation::Return => {
             let [] = operands_of(operation, operands)?;
             Ok(Layout {
@@ -128,6 +157,108 @@ fn operands_of<const N: usize>(
         expected: N,
         found: operands.len(),
     })
+}
+
+fn load(
+    operation: Operation,
+    width: Width,
+    [dst, src]: [Operand; 2],
+) -> Result<Layout, EncodeError> {
+    let dst = register(operation, 0, dst, width)?;
+    let w = w_bit(width);
+    match src {
+        Operand::Register(_) => {
+            let src = register(operation, 1, src, width)?;
+            Ok(Layout {
+                opcode: 0x88 | w,
+                modrm: Some(modrm(0b11, src.encoding(), dst.encoding())),
+                tail: Tail::None,
+            })
+        }
+        Operand::Immediate(value) => Ok(Layout {
+            opcode: 0xB0 | (w << 3) | dst.encoding(),
+            modrm: None,
+            tail: immediate(value, width)?,
+        }),
+        Operand::Memory(Memory::Direct(address)) if dst.is_accumulator() => Ok(Layout {
+            opcode: 0xA0 | w,
+            modrm: None,
+            tail: Tail::Word(address),
+        }),
+        Operand::Memory(memory) => {
+            let (modrm, tail) = memory_modrm(dst.encoding(), memory);
+            Ok(Layout {
+                opcode: 0x8A | w,
+                modrm: Some(modrm),
+                tail,
+            })
+        }
+    }
+}
+
+fn register(
+    operation: Operation,
+    index: usize,
+    operand: Operand,
+    width: Width,
+) -> Result<Register, EncodeError> {
+    match operand {
+        Operand::Register(reg) if reg.width() == width => Ok(reg),
+        Operand::Register(reg) => Err(EncodeError::WidthMismatch {
+            operation,
+            index,
+            expected: width,
+            found: reg.width(),
+        }),
+        Operand::Immediate(_) | Operand::Memory(_) => {
+            Err(EncodeError::UnsupportedAddressing { operation, index })
+        }
+    }
+}
+
+/// Accepts both the signed and the unsigned range of `width`.
+fn immediate(value: i32, width: Width) -> Result<Tail, EncodeError> {
+    let tail = match width {
+        Width::Byte => u8::try_from(value)
+            .ok()
+            .or_else(|| i8::try_from(value).ok().map(i8::cast_unsigned))
+            .map(Tail::Byte),
+        Width::Word => u16::try_from(value)
+            .ok()
+            .or_else(|| i16::try_from(value).ok().map(i16::cast_unsigned))
+            .map(Tail::Word),
+    };
+    tail.ok_or(match width {
+        Width::Byte => EncodeError::ImmediateOutOfRange {
+            value,
+            min: i8::MIN.into(),
+            max: u8::MAX.into(),
+        },
+        Width::Word => EncodeError::ImmediateOutOfRange {
+            value,
+            min: i16::MIN.into(),
+            max: u16::MAX.into(),
+        },
+    })
+}
+
+const fn w_bit(width: Width) -> u8 {
+    match width {
+        Width::Byte => 0,
+        Width::Word => 1,
+    }
+}
+
+const fn modrm(mode: u8, reg: u8, rm: u8) -> u8 {
+    (mode << 6) | (reg << 3) | rm
+}
+
+fn memory_modrm(reg: u8, memory: Memory) -> (u8, Tail) {
+    match memory {
+        // MOD = 00 with R/M = 110 selects a 16-bit direct address instead of `[BP]`.
+        Memory::Direct(address) => (modrm(0b00, reg, 0b110), Tail::Word(address)),
+        Memory::Indirect(base) => (modrm(0b00, reg, base.rm()), Tail::None),
+    }
 }
 
 #[cfg(test)]

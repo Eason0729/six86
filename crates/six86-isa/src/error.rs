@@ -3,7 +3,7 @@
 use std::fmt;
 
 use crate::instruction::Operation;
-use crate::register::Reg16;
+use crate::register::{Reg16, Width};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EncodeError {
@@ -11,6 +11,13 @@ pub enum EncodeError {
         operation: Operation,
         expected: usize,
         found: usize,
+    },
+    /// The operand at `index` is a register of the wrong width.
+    WidthMismatch {
+        operation: Operation,
+        index: usize,
+        expected: Width,
+        found: Width,
     },
     /// The operation does not accept the addressing mode of the operand at `index`.
     UnsupportedAddressing {
@@ -37,6 +44,17 @@ impl fmt::Display for EncodeError {
                 f,
                 "{} takes {expected} operand(s), found {found}",
                 operation.mnemonic()
+            ),
+            Self::WidthMismatch {
+                operation,
+                index,
+                expected,
+                found,
+            } => write!(
+                f,
+                "{} operand {} must be a {expected} register, found a {found} register",
+                operation.mnemonic(),
+                index + 1
             ),
             Self::UnsupportedAddressing { operation, index } => write!(
                 f,

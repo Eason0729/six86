@@ -5,8 +5,12 @@
 
 use crate::instruction::Operation;
 
-const MNEMONICS: [(&str, Operation); 2] =
-    [("RET", Operation::Return), ("INT", Operation::Interrupt)];
+const MNEMONICS: [(&str, Operation); 4] = [
+    ("LDB", Operation::LoadByte),
+    ("LDW", Operation::LoadWord),
+    ("RET", Operation::Return),
+    ("INT", Operation::Interrupt),
+];
 
 impl Operation {
     /// Looks up an operation by its SiX86 mnemonic, ignoring ASCII case.
