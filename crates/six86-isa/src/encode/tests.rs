@@ -75,6 +75,13 @@ const fn load_op(width: Width) -> Operation {
     }
 }
 
+const fn store_op(width: Width) -> Operation {
+    match width {
+        Width::Byte => Operation::StoreByte,
+        Width::Word => Operation::StoreWord,
+    }
+}
+
 struct Decoded {
     encoded: EncodedInstruction,
     instruction: iced_x86::Instruction,
@@ -237,6 +244,44 @@ fn load_register_from_register_indirect() {
 }
 
 #[test]
+fn store_register_to_direct_address() {
+    let memory = Operand::Memory(Memory::Direct(ADDRESS));
+    for width in [Width::Byte, Width::Word] {
+        for src in registers(width) {
+            let decoded = decode(store_op(width), &[memory, src.into()]);
+            let expected = match (width, src.is_accumulator()) {
+                (Width::Byte, true) => Code::Mov_moffs8_AL,
+                (Width::Word, true) => Code::Mov_moffs16_AX,
+                (Width::Byte, false) => Code::Mov_rm8_r8,
+                (Width::Word, false) => Code::Mov_rm16_r16,
+            };
+            assert_eq!(decoded.instruction.code(), expected);
+            assert_eq!(decoded.instruction.op1_register(), iced_register(src));
+            decoded.assert_direct(0);
+        }
+    }
+}
+
+#[test]
+fn store_register_to_register_indirect() {
+    for width in [Width::Byte, Width::Word] {
+        for src in registers(width) {
+            for base in INDIRECT {
+                let memory = Operand::Memory(Memory::Indirect(base));
+                let decoded = decode(store_op(width), &[memory, src.into()]);
+                let expected = match width {
+                    Width::Byte => Code::Mov_rm8_r8,
+                    Width::Word => Code::Mov_rm16_r16,
+                };
+                assert_eq!(decoded.instruction.code(), expected);
+                assert_eq!(decoded.instruction.op1_register(), iced_register(src));
+                decoded.assert_indirect(0, base);
+            }
+        }
+    }
+}
+
+#[test]
 fn return_encodes_near_ret() {
     let decoded = decode(Operation::Return, &[]);
     assert_eq!(decoded.instruction.code(), Code::Retnw);
@@ -258,7 +303,7 @@ fn interrupt_encodes_vector() {
 #[test]
 fn matches_nasm_reference_bytes() {
     let ax = Operand::Register(Reg16::Ax.into());
-    let cases: [(Operation, Vec<Operand>, &[u8]); 8] = [
+    let cases: [(Operation, Vec<Operand>, &[u8]); 10] = [
         (
             Operation::LoadWord,
             vec![ax, Memory::Direct(ADDRESS).into()],
@@ -289,6 +334,16 @@ fn matches_nasm_reference_bytes() {
             vec![ax, Reg16::Bx.into()],
             &[0x89, 0xD8],
         ),
+        (
+            Operation::StoreWord,
+            vec![Memory::Direct(ADDRESS).into(), ax],
+            &[0xA3, 0x34, 0x12],
+        ),
+        (
+            Operation::StoreByte,
+            vec![Memory::Indirect(IndirectReg::Di).into(), Reg8::Dh.into()],
+            &[0x88, 0x35],
+        ),
         (Operation::Return, vec![], &[0xC3]),
         (
             Operation::Interrupt,
@@ -314,6 +369,7 @@ fn rejects_wrong_operand_count() {
     let imm = Operand::Immediate(0x21);
     for (operation, operands, expected) in [
         (Operation::LoadByte, vec![al], 2),
+        (Operation::StoreWord, vec![], 2),
         (Operation::Return, vec![imm], 0),
         (Operation::Interrupt, vec![], 1),
         (Operation::Interrupt, vec![imm, imm], 1),
@@ -340,6 +396,8 @@ fn rejects_mismatched_register_width() {
         (Operation::LoadByte, [ax, bx], 0, Width::Byte, Width::Word),
         (Operation::LoadWord, [al, bx], 0, Width::Word, Width::Byte),
         (Operation::LoadWord, [ax, al], 1, Width::Word, Width::Byte),
+        (Operation::StoreByte, [bx, ax], 1, Width::Byte, Width::Word),
+        (Operation::StoreWord, [bx, al], 1, Width::Word, Width::Byte),
     ] {
         assert_error(
             operation,
@@ -359,9 +417,14 @@ fn rejects_unsupported_addressing() {
     let ax = Operand::Register(Reg16::Ax.into());
     let imm = Operand::Immediate(1);
     let direct = Operand::Memory(Memory::Direct(ADDRESS));
+    let indirect = Operand::Memory(Memory::Indirect(IndirectReg::Bx));
     for (operation, operands, index) in [
         (Operation::LoadWord, vec![imm, ax], 0),
         (Operation::LoadWord, vec![direct, ax], 0),
+        (Operation::StoreWord, vec![ax, direct], 0),
+        (Operation::StoreWord, vec![imm, ax], 0),
+        (Operation::StoreWord, vec![direct, imm], 1),
+        (Operation::StoreWord, vec![direct, indirect], 1),
         (Operation::Interrupt, vec![ax], 0),
         (Operation::Interrupt, vec![direct], 0),
     ] {

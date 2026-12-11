@@ -9,6 +9,10 @@ pub enum Operation {
     LoadByte,
     /// 8086 `MOV` of a word into a register.
     LoadWord,
+    /// 8086 `MOV` of a byte register into memory.
+    StoreByte,
+    /// 8086 `MOV` of a word register into memory.
+    StoreWord,
     /// 8086 near `RET`.
     Return,
     /// 8086 `INT imm8`.

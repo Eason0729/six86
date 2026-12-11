@@ -5,9 +5,11 @@
 
 use crate::instruction::Operation;
 
-const MNEMONICS: [(&str, Operation); 4] = [
+const MNEMONICS: [(&str, Operation); 6] = [
     ("LDB", Operation::LoadByte),
     ("LDW", Operation::LoadWord),
+    ("STB", Operation::StoreByte),
+    ("STW", Operation::StoreWord),
     ("RET", Operation::Return),
     ("INT", Operation::Interrupt),
 ];

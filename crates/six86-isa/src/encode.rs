@@ -39,8 +39,8 @@ impl EncodedInstruction {
 impl Instruction {
     /// Encodes the instruction as 16-bit 8086 machine code.
     ///
-    /// Loads from a direct address into `AL` or `AX` use the short accumulator forms
-    /// (`A0`, `A1`), and register-to-register loads use `88`/`89`, as `nasm` does.
+    /// `MOV` between `AL` or `AX` and a direct address uses the short accumulator forms
+    /// (`A0`..`A3`), and register-to-register loads use `88`/`89`, as `nasm` does.
     ///
     /// # Errors
     ///
@@ -118,6 +118,8 @@ fn layout(instruction: &Instruction) -> Result<Layout, EncodeError> {
     match operation {
         Operation::LoadByte => load(operation, Width::Byte, operands_of(operation, operands)?),
         Operation::LoadWord => load(operation, Width::Word, operands_of(operation, operands)?),
+        Operation::StoreByte => store(operation, Width::Byte, operands_of(operation, operands)?),
+        Operation::StoreWord => store(operation, Width::Word, operands_of(operation, operands)?),
         Operation::Return => {
             let [] = operands_of(operation, operands)?;
             Ok(Layout {
@@ -189,6 +191,36 @@ fn load(
             let (modrm, tail) = memory_modrm(dst.encoding(), memory);
             Ok(Layout {
                 opcode: 0x8A | w,
+                modrm: Some(modrm),
+                tail,
+            })
+        }
+    }
+}
+
+fn store(
+    operation: Operation,
+    width: Width,
+    [dst, src]: [Operand; 2],
+) -> Result<Layout, EncodeError> {
+    let Operand::Memory(memory) = dst else {
+        return Err(EncodeError::UnsupportedAddressing {
+            operation,
+            index: 0,
+        });
+    };
+    let src = register(operation, 1, src, width)?;
+    let w = w_bit(width);
+    match memory {
+        Memory::Direct(address) if src.is_accumulator() => Ok(Layout {
+            opcode: 0xA2 | w,
+            modrm: None,
+            tail: Tail::Word(address),
+        }),
+        _ => {
+            let (modrm, tail) = memory_modrm(src.encoding(), memory);
+            Ok(Layout {
+                opcode: 0x88 | w,
                 modrm: Some(modrm),
                 tail,
             })
