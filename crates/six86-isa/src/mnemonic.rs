@@ -52,6 +52,34 @@ mod tests {
     }
 
     #[test]
+    fn every_operation_has_a_mnemonic_row() {
+        let all = [
+            Operation::LoadByte,
+            Operation::LoadWord,
+            Operation::StoreByte,
+            Operation::StoreWord,
+            Operation::Return,
+            Operation::Interrupt,
+        ];
+        for operation in all {
+            // A new `Operation` variant stops this match from compiling until `all` lists it.
+            match operation {
+                Operation::LoadByte
+                | Operation::LoadWord
+                | Operation::StoreByte
+                | Operation::StoreWord
+                | Operation::Return
+                | Operation::Interrupt => {}
+            }
+            assert!(
+                MNEMONICS.iter().any(|&(_, listed)| listed == operation),
+                "{operation:?} has no MNEMONICS row"
+            );
+        }
+        assert_eq!(MNEMONICS.len(), all.len());
+    }
+
+    #[test]
     fn unknown_mnemonic_has_no_operation() {
         assert_eq!(Operation::from_mnemonic("MOV"), None);
     }
