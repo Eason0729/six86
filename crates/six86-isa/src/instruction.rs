@@ -23,17 +23,12 @@ pub enum Operation {
     Push,
     /// 8086 `POP` into a word register or a word in memory.
     Pop,
-    /// 8086 `ADD`.
     Add,
     /// 8086 `SUB`.
     Subtract,
-    /// 8086 `AND`.
     And,
-    /// 8086 `OR`.
     Or,
-    /// 8086 `XOR`.
     Xor,
-    /// 8086 `NOT`.
     Not,
     /// 8086 unsigned `MUL` into `AX` or `DX:AX`.
     Multiply,
