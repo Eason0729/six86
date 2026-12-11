@@ -45,7 +45,7 @@ impl Instruction {
         layout(self).map(|layout| layout.emit())
     }
 
-    /// Ignores address and immediate values, so Pass 1 can use placeholders for unknown symbols.
+    /// The length is independent of address and immediate values; Pass 1 can pass placeholder `0`s.
     ///
     /// # Errors
     ///
