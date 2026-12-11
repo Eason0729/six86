@@ -1,0 +1,29 @@
+//! SiX86 operations and instructions before encoding.
+
+use crate::operand::Operand;
+
+/// SiX86 operation, independent of its mnemonic spelling (see [`Operation::from_mnemonic`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Operation {
+    /// 8086 near `RET`.
+    Return,
+    /// 8086 `INT imm8`.
+    Interrupt,
+}
+
+/// Operation with its operands in 8086 order: destination first, then source.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Instruction {
+    pub operation: Operation,
+    pub operands: Vec<Operand>,
+}
+
+impl Instruction {
+    #[must_use]
+    pub fn new(operation: Operation, operands: impl Into<Vec<Operand>>) -> Self {
+        Self {
+            operation,
+            operands: operands.into(),
+        }
+    }
+}
