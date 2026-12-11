@@ -11,3 +11,4 @@ workspace = true
 
 [dev-dependencies]
 iced-x86 = { version = "1.22.0", default-features = false, features = ["std", "decoder"] }
+strum = { version = "0.28.0", features = ["derive"] }

@@ -4,13 +4,33 @@
 
 use crate::instruction::Operation;
 
-const MNEMONICS: [(&str, Operation); 6] = [
+const MNEMONICS: [(&str, Operation); 26] = [
     ("LDB", Operation::LoadByte),
     ("LDW", Operation::LoadWord),
     ("STB", Operation::StoreByte),
     ("STW", Operation::StoreWord),
     ("RET", Operation::Return),
     ("INT", Operation::Interrupt),
+    ("PUSH", Operation::Push),
+    ("POP", Operation::Pop),
+    ("ADD", Operation::Add),
+    ("SUB", Operation::Subtract),
+    ("AND", Operation::And),
+    ("OR", Operation::Or),
+    ("XOR", Operation::Xor),
+    ("NOT", Operation::Not),
+    ("MUL", Operation::Multiply),
+    ("DIV", Operation::Divide),
+    ("INC", Operation::Increment),
+    ("DEC", Operation::Decrement),
+    ("SHL", Operation::ShiftLeft),
+    ("SHR", Operation::ShiftRight),
+    ("SAL", Operation::ShiftArithmeticLeft),
+    ("SAR", Operation::ShiftArithmeticRight),
+    ("ROL", Operation::RotateLeft),
+    ("ROR", Operation::RotateRight),
+    ("RCL", Operation::RotateCarryLeft),
+    ("RCR", Operation::RotateCarryRight),
 ];
 
 impl Operation {
@@ -37,6 +57,8 @@ impl Operation {
 
 #[cfg(test)]
 mod tests {
+    use strum::IntoEnumIterator;
+
     use super::*;
 
     #[test]
@@ -49,6 +71,17 @@ mod tests {
                 Some(operation)
             );
         }
+    }
+
+    #[test]
+    fn every_operation_has_a_mnemonic_row() {
+        for operation in Operation::iter() {
+            assert!(
+                MNEMONICS.iter().any(|&(_, listed)| listed == operation),
+                "{operation:?} has no MNEMONICS row"
+            );
+        }
+        assert_eq!(MNEMONICS.len(), Operation::iter().count());
     }
 
     #[test]

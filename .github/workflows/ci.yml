@@ -41,6 +41,8 @@ jobs:
         run: cargo clippy --workspace --all-targets -- -D warnings
 
       - name: Test
+        env:
+          SIX86_REQUIRE_NASM: "1"
         run: cargo test --workspace
 
       - name: Rustdoc check

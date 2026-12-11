@@ -19,6 +19,18 @@ pub enum EncodeError {
         expected: Width,
         found: Width,
     },
+    /// [`Instruction::width`](crate::Instruction::width) differs from the width that the operation
+    /// or a register operand fixes.
+    ExplicitWidthMismatch {
+        operation: Operation,
+        expected: Width,
+        found: Width,
+    },
+    /// No register operand, the operation, or [`Instruction::width`](crate::Instruction::width)
+    /// gives the operand width.
+    UnknownWidth {
+        operation: Operation,
+    },
     UnsupportedAddressing {
         operation: Operation,
         index: usize,
@@ -29,6 +41,10 @@ pub enum EncodeError {
         max: i32,
     },
     UnsupportedIndirectRegister(Reg16),
+    /// The shift or rotate count is neither the constant 1 nor `CL`.
+    ShiftCount {
+        operation: Operation,
+    },
 }
 
 impl fmt::Display for EncodeError {
@@ -54,6 +70,20 @@ impl fmt::Display for EncodeError {
                 operation.mnemonic(),
                 index + 1
             ),
+            Self::ExplicitWidthMismatch {
+                operation,
+                expected,
+                found,
+            } => write!(
+                f,
+                "{} operands are {expected}, but the instruction width is {found}",
+                operation.mnemonic()
+            ),
+            Self::UnknownWidth { operation } => write!(
+                f,
+                "{} needs a register operand or an explicit operand width",
+                operation.mnemonic()
+            ),
             Self::UnsupportedAddressing { operation, index } => write!(
                 f,
                 "{} operand {} uses an unsupported addressing mode",
@@ -67,6 +97,9 @@ impl fmt::Display for EncodeError {
                 f,
                 "register indirect addressing accepts BX, SI, or DI, found {reg}"
             ),
+            Self::ShiftCount { operation } => {
+                write!(f, "{} count must be 1 or CL", operation.mnemonic())
+            }
         }
     }
 }
