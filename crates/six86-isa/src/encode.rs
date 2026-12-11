@@ -179,6 +179,11 @@ fn layout(instruction: &Instruction) -> Result<Layout, EncodeError> {
         Operation::And => arithmetic(instruction, 4, operands_of(operation, operands)?),
         Operation::Subtract => arithmetic(instruction, 5, operands_of(operation, operands)?),
         Operation::Xor => arithmetic(instruction, 6, operands_of(operation, operands)?),
+        Operation::Not => single(instruction, 0xF6, 2, operands_of(operation, operands)?),
+        Operation::Multiply => single(instruction, 0xF6, 4, operands_of(operation, operands)?),
+        Operation::Divide => single(instruction, 0xF6, 6, operands_of(operation, operands)?),
+        Operation::Increment => single(instruction, 0xFE, 0, operands_of(operation, operands)?),
+        Operation::Decrement => single(instruction, 0xFE, 1, operands_of(operation, operands)?),
     }
 }
 
@@ -415,6 +420,30 @@ fn arithmetic_immediate(
     }
     Ok(Layout {
         opcode: 0x80 | w,
+        modrm: Some(modrm),
+        tail,
+    })
+}
+
+/// Encodes `opcode /digit` with the `w` bit set for words; `INC` and `DEC` of a word register use
+/// the 1-byte `40 + reg` and `48 + reg` forms.
+fn single(
+    instruction: &Instruction,
+    opcode: u8,
+    digit: u8,
+    [operand]: [Operand; 1],
+) -> Result<Layout, EncodeError> {
+    let (modrm, tail) = rm_modrm(instruction.operation, 0, digit, operand)?;
+    let width = operand_width(instruction, &[operand])?;
+    if let (0xFE, Operand::Register(Register::Word(reg))) = (opcode, operand) {
+        return Ok(Layout {
+            opcode: 0x40 | (digit << 3) | reg.encoding(),
+            modrm: None,
+            tail: Tail::None,
+        });
+    }
+    Ok(Layout {
+        opcode: opcode | w_bit(width),
         modrm: Some(modrm),
         tail,
     })

@@ -8,29 +8,6 @@ const ARITHMETIC: [Operation; 5] = [
     Operation::Xor,
 ];
 
-/// Asserts the `iced-x86` [`Code`], whose `Debug` name is the mnemonic followed by `form`.
-fn assert_form(decoded: &Decoded, operation: Operation, form: &str) {
-    let mnemonic = match operation {
-        Operation::Add => "Add",
-        Operation::Subtract => "Sub",
-        Operation::And => "And",
-        Operation::Or => "Or",
-        Operation::Xor => "Xor",
-        _ => unreachable!("{operation:?} is not an ALU operation"),
-    };
-    assert_eq!(
-        format!("{:?}", decoded.instruction.code()),
-        format!("{mnemonic}_{form}")
-    );
-}
-
-const fn bits(width: Width) -> &'static str {
-    match width {
-        Width::Byte => "8",
-        Width::Word => "16",
-    }
-}
-
 #[test]
 fn arithmetic_register_and_register() {
     for operation in ARITHMETIC {
@@ -39,7 +16,7 @@ fn arithmetic_register_and_register() {
                 for src in registers(width) {
                     let decoded = decode(operation, &[dst.into(), src.into()]);
                     let n = bits(width);
-                    assert_form(&decoded, operation, &format!("rm{n}_r{n}"));
+                    decoded.assert_form(operation, &format!("rm{n}_r{n}"));
                     assert_eq!(decoded.instruction.op0_register(), iced_register(dst));
                     assert_eq!(decoded.instruction.op1_register(), iced_register(src));
                     decoded.assert_no_fields();
@@ -57,12 +34,12 @@ fn arithmetic_register_and_memory() {
             for reg in registers(width) {
                 for memory in MEMORY {
                     let decoded = decode(operation, &[reg.into(), memory.into()]);
-                    assert_form(&decoded, operation, &format!("r{n}_rm{n}"));
+                    decoded.assert_form(operation, &format!("r{n}_rm{n}"));
                     assert_eq!(decoded.instruction.op0_register(), iced_register(reg));
                     decoded.assert_memory(1, memory);
 
                     let decoded = decode(operation, &[memory.into(), reg.into()]);
-                    assert_form(&decoded, operation, &format!("rm{n}_r{n}"));
+                    decoded.assert_form(operation, &format!("rm{n}_r{n}"));
                     assert_eq!(decoded.instruction.op1_register(), iced_register(reg));
                     decoded.assert_memory(0, memory);
                 }
@@ -128,7 +105,7 @@ fn arithmetic_immediate_forms_match_nasm() {
     for (instruction, form, bytes) in cases {
         let decoded = decode_instruction(&instruction);
         assert_eq!(decoded.encoded.bytes(), bytes);
-        assert_form(&decoded, Operation::Add, form);
+        decoded.assert_form(Operation::Add, form);
         assert!(!decoded.offsets.has_displacement());
         match decoded.offsets.immediate_size() {
             2 => {

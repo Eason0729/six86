@@ -88,6 +88,13 @@ const fn store_op(width: Width) -> Operation {
     }
 }
 
+const fn bits(width: Width) -> &'static str {
+    match width {
+        Width::Byte => "8",
+        Width::Word => "16",
+    }
+}
+
 struct Decoded {
     encoded: EncodedInstruction,
     instruction: iced_x86::Instruction,
@@ -136,6 +143,25 @@ impl Decoded {
         assert_eq!(fixup.offset, self.offsets.displacement_offset());
         let field = &self.encoded.bytes()[fixup.offset..fixup.offset + 2];
         assert_eq!(field, ADDRESS.to_le_bytes());
+    }
+
+    /// Asserts the `iced-x86` [`Code`], whose `Debug` name is the mnemonic followed by `form`.
+    fn assert_form(&self, operation: Operation, form: &str) {
+        let mnemonic = match operation {
+            Operation::Add => "Add",
+            Operation::Subtract => "Sub",
+            Operation::And => "And",
+            Operation::Or => "Or",
+            Operation::Xor => "Xor",
+            Operation::Not => "Not",
+            Operation::Multiply => "Mul",
+            Operation::Divide => "Div",
+            Operation::Increment => "Inc",
+            Operation::Decrement => "Dec",
+            _ => unreachable!("{operation:?} has no form-named test"),
+        };
+        let code = format!("{:?}", self.instruction.code());
+        assert_eq!(code, format!("{mnemonic}_{form}"));
     }
 
     fn assert_memory(&self, operand: u32, memory: Memory) {
@@ -543,4 +569,5 @@ fn fixed_width_operations_reject_another_explicit_width() {
 }
 
 mod arithmetic;
+mod single;
 mod stack;

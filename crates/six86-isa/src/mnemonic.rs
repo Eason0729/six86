@@ -4,7 +4,7 @@
 
 use crate::instruction::Operation;
 
-const MNEMONICS: [(&str, Operation); 13] = [
+const MNEMONICS: [(&str, Operation); 18] = [
     ("LDB", Operation::LoadByte),
     ("LDW", Operation::LoadWord),
     ("STB", Operation::StoreByte),
@@ -18,6 +18,11 @@ const MNEMONICS: [(&str, Operation); 13] = [
     ("AND", Operation::And),
     ("OR", Operation::Or),
     ("XOR", Operation::Xor),
+    ("NOT", Operation::Not),
+    ("MUL", Operation::Multiply),
+    ("DIV", Operation::Divide),
+    ("INC", Operation::Increment),
+    ("DEC", Operation::Decrement),
 ];
 
 impl Operation {
@@ -74,6 +79,11 @@ mod tests {
             Operation::And,
             Operation::Or,
             Operation::Xor,
+            Operation::Not,
+            Operation::Multiply,
+            Operation::Divide,
+            Operation::Increment,
+            Operation::Decrement,
         ];
         for operation in all {
             // A new `Operation` variant stops this match from compiling until `all` lists it.
@@ -90,7 +100,12 @@ mod tests {
                 | Operation::Subtract
                 | Operation::And
                 | Operation::Or
-                | Operation::Xor => {}
+                | Operation::Xor
+                | Operation::Not
+                | Operation::Multiply
+                | Operation::Divide
+                | Operation::Increment
+                | Operation::Decrement => {}
             }
             assert!(
                 MNEMONICS.iter().any(|&(_, listed)| listed == operation),

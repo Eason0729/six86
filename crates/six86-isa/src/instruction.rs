@@ -32,6 +32,16 @@ pub enum Operation {
     Or,
     /// 8086 `XOR`.
     Xor,
+    /// 8086 `NOT`.
+    Not,
+    /// 8086 unsigned `MUL` into `AX` or `DX:AX`.
+    Multiply,
+    /// 8086 unsigned `DIV` of `AX` or `DX:AX`.
+    Divide,
+    /// 8086 `INC`.
+    Increment,
+    /// 8086 `DEC`.
+    Decrement,
 }
 
 /// Operands are in 8086 order, destination first.
